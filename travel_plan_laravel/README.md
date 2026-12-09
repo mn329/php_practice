@@ -1,6 +1,6 @@
 # TabiPlan（Laravel 版）
 
-素の PHP で作った旅行計画アプリ「TabiPlan」（`travel_plan/`）を、PHP フレームワーク **Laravel 13** で作り直したものです。
+素の PHP で作った旅行計画アプリ「TabiPlan」を、PHP フレームワーク **Laravel 13** で作り直したものです。
 画面・機能は同じで、日程・予算・持ち物・現地の天気・地図を、ひとつのプランにまとめて管理できます。
 
 ## 主な機能
@@ -20,7 +20,6 @@
 
 - PHP 8.3 以上（pdo_sqlite が有効なこと）
 - Composer
-- npm（Node.js）は**不要**です（CSS・JavaScript はビルドせずにそのまま使用）
 
 ## セットアップ
 
@@ -31,22 +30,20 @@ cp .env.example .env                   # 設定ファイルを作成（.env は�
 php artisan key:generate               # .env に暗号化キー（APP_KEY）を書き込む
 touch database/database.sqlite         # SQLite のデータベースファイルを作成
 php artisan migrate                    # テーブルを作成
-PHP_CLI_SERVER_WORKERS=4 php artisan serve
+php artisan serve
 ```
 
 ブラウザで http://localhost:8000 を開き、「新規登録」からアカウントを作成してください。
-（`composer run setup` でも、`.env` の作成からテーブル作成までをまとめて実行できます）
 
 MAMP の場合は `htdocs` 配下に置き、上の `serve` 以外の手順を行ってから
 `http://localhost:8888/（配置したパス）/travel_plan_laravel/` にアクセスします。
-（MAMP は初期設定で Apache の `mod_rewrite` が無効なので、自動で `public/index.php/` 付きの URL に移動します。
-`mod_rewrite` を有効にしている場合は `…/travel_plan_laravel/public/` でも開けます）
+（自動で `public/index.php/` に移動します）
 
 ### データベースについて
 
 - SQLite（`database/database.sqlite`）を使用します。パスワードなどの設定は不要です。
 - テーブルは `database/migrations/` のマイグレーションで作成します。
-- テーブル作成用の SQL は `database/schema/sqlite-schema.sql` にもあります（`php artisan schema:dump` で出力）。
+- テーブル作成用の SQL は `database/schema/sqlite-schema.sql` にもあります。
 
 ### テスト
 
@@ -55,7 +52,6 @@ php artisan test
 ```
 
 登録・ログイン・検索・作成・入力チェック・他人のプランへのアクセス・並び替え・二重登録防止などを 14 件のテストで確認しています。
-外部 API は `Http::fake()` で偽の応答にしているので、ネットに接続せずに実行できます。
 
 ## ファイル構成（主なもの）
 
@@ -125,9 +121,9 @@ travel_plan_laravel/
 | 14 UI/UX | カード型のデザイン、スマホ対応、地図（Leaflet）、ドラッグ＆ドロップ（SortableJS）、入力候補（キーボード操作・日本語入力に対応）、二重送信の防止、日本語のエラーメッセージ |
 | 15 その他 | CSRF 対策（`@csrf`）、XSS 対策（`{{ }}` で自動エスケープ）、パスワードのハッシュ化、他人のプランは 404（ルートモデルバインディング + `scopeBindings`）、自動テスト（PHPUnit） |
 
-### 素の PHP 版との書き方の違い（例）
+### 素の PHP 版との書き方の違い
 
-| やること | 素の PHP 版（`travel_plan/`） | Laravel 版 |
+| やること | 素の PHP 版 | Laravel 版 |
 |---|---|---|
 | URL と処理の対応 | `plan.php?id=3` のように 1 ファイル = 1 ページ | `routes/web.php` に `/plans/{plan}` と書く |
 | GET / POST の受け取り | `$_GET['q']` / `$_POST['title']` | `$request->query('q')` / `$request->validate([...])` |
@@ -141,7 +137,7 @@ travel_plan_laravel/
 ## 使用している外部サービス（すべて無料・API キー不要）
 
 - [Open-Meteo](https://open-meteo.com/)：天気予報・地名検索（CC BY 4.0）
-- [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org/)：観光地の緯度経度（利用規約に従い、日程の登録時のみ呼び出し。入力補完には使わない）
+- [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org/)：観光地の緯度経度
 - [Photon](https://photon.komoot.io/)：入力中の地名候補（OpenStreetMap のデータ）
 - [Wikipedia API](https://ja.wikipedia.org/w/api.php)：周辺のおすすめスポット・観光地の入力候補（記事の位置情報・説明・画像。CC BY-SA）
 - [SortableJS](https://sortablejs.github.io/Sortable/)：ドラッグ＆ドロップ
@@ -151,26 +147,12 @@ travel_plan_laravel/
 
 - `.env`（暗号化キー `APP_KEY` などを含む設定ファイル）は提出物に含めていません。`.env.example` をコピーし、`php artisan key:generate` で作成してください。
 - DB のパスワードはありません（SQLite のため不要）。
-- 提出用 zip には `vendor/`・`.env`・`database/database.sqlite`・ログ・アップロード画像を含めません。
-
-## 提出用 zip の作り方
-
-```bash
-cd ..   # travel_plan_laravel の 1 つ上のフォルダ
-zip -r php_01_東京太郎.zip travel_plan_laravel \
-  -x "travel_plan_laravel/vendor/*" "travel_plan_laravel/.env" "travel_plan_laravel/database/*.sqlite*" \
-     "travel_plan_laravel/storage/logs/*.log" "travel_plan_laravel/storage/framework/views/*.php" \
-     "travel_plan_laravel/storage/framework/cache/data/*" "travel_plan_laravel/storage/framework/testing/disks/*" \
-     "travel_plan_laravel/public/uploads/*.*" "travel_plan_laravel/.phpunit.result.cache" "*.DS_Store"
-```
-
-`storage/` のフォルダ自体（中の `.gitignore`）は Laravel の動作に必要なので残します。
 
 ## AI の活用について
 
 Claude Code を補助として使いました。
 
-- 先に素の PHP で同じアプリ（`travel_plan/`）を作り、それを Laravel に移す作業で、Laravel の書き方（ルーティングやバリデーションなど）を Claude Code に聞きながら進めました。
+- 先に素の PHP で同じアプリを作り、それを Laravel に移す作業で、Laravel の書き方（ルーティングやバリデーションなど）を Claude Code に聞きながら進めました。
 - 出てきたコードは素の PHP 版と見比べて、同じ処理が Laravel ではどう書けるかを確認しました（上の「書き方の違い」の表にまとめています）。
 - 実際に操作して気づいた点を直しました。
   - Enter を連打すると予定が二重に登録される → 同じ予定が続けて届いたら 1 件だけ登録するようにした
