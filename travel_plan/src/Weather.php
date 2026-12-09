@@ -4,7 +4,7 @@ namespace App;
 
 /**
  * Open-Meteo（無料・API キー不要）で行き先の天気予報を取得する
- * 緯度・経度 → 最大 16 日先までの天気予報。同じ場所の結果は 30 分間セッションにキャッシュする
+ * 緯度・経度 → 最大 16 日先までの天気予報。同じ場所の結果は 30 分間ファイルにキャッシュする（Cache）
  */
 class Weather
 {
@@ -48,12 +48,16 @@ class Weather
      */
     public function forecast(float $lat, float $lng): array
     {
-        $cacheKey = 'weather_' . md5(round($lat, 3) . '|' . round($lng, 3));
-        $cached = $_SESSION[$cacheKey] ?? null;
-        if ($cached && $cached['expires'] > time()) {
-            return $cached['data'];
-        }
+        $data = Cache::remember('weather|' . round($lat, 3) . '|' . round($lng, 3), self::CACHE_SECONDS,
+            fn() => $this->fetch($lat, $lng));
+        return $data ?? ['error' => '天気予報を取得できませんでした。時間をおいて再度お試しください。'];
+    }
 
+    /**
+     * Open-Meteo から取得（失敗時は null）
+     */
+    private function fetch(float $lat, float $lng): ?array
+    {
         $json = fetch_json(self::FORECAST_URL . '?' . http_build_query([
             'latitude'      => $lat,
             'longitude'     => $lng,
@@ -62,7 +66,7 @@ class Weather
             'forecast_days' => 16,
         ]));
         if (!isset($json['daily']['time'])) {
-            return ['error' => '天気予報を取得できませんでした。時間をおいて再度お試しください。'];
+            return null;
         }
 
         $days = [];
@@ -77,10 +81,7 @@ class Weather
                 'rain'  => $json['daily']['precipitation_probability_max'][$i],
             ];
         }
-
-        $data = ['days' => $days];
-        $_SESSION[$cacheKey] = ['expires' => time() + self::CACHE_SECONDS, 'data' => $data];
-        return $data;
+        return ['days' => $days];
     }
 
     public static function describe(int $code): array

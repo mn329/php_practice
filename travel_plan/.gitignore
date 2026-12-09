@@ -3,3 +3,4 @@ data/*.sqlite
 data/*.sqlite-*
 public/uploads/*
 !public/uploads/.gitkeep
+data/cache/

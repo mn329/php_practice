@@ -216,11 +216,11 @@ function jp_date(string $date): string
  * 外部 API から JSON を取得して配列で返す（失敗時は null）
  * 天気（Open-Meteo）と地図（Nominatim）で共通利用
  */
-function fetch_json(string $url): ?array
+function fetch_json(string $url, int $timeout = 5): ?array
 {
     $context = stream_context_create([
         'http' => [
-            'timeout'       => 5,
+            'timeout'       => $timeout,
             'ignore_errors' => true,
             // Nominatim の利用規約でアプリを識別できる User-Agent が必須
             'header'        => "User-Agent: TabiPlan-student-app/1.0\r\nAccept-Language: ja\r\n",

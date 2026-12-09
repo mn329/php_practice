@@ -267,6 +267,7 @@ main.container { flex: 1; padding-top: 24px; padding-bottom: 48px; }
 }
 .suggest-list li { padding: 8px 10px; border-radius: 6px; cursor: pointer; font-weight: normal; display: flex; flex-direction: column; line-height: 1.4; }
 .suggest-list li span { font-size: .78rem; color: var(--muted); }
+.suggest-list li.suggest-loading { color: var(--muted); cursor: default; }
 .suggest-list li:hover, .suggest-list li.active { background: var(--primary-light); }
 
 /* ---------- チップ（カテゴリ・持ち物のおすすめ） ---------- */
@@ -334,4 +335,10 @@ main.container { flex: 1; padding-top: 24px; padding-bottom: 48px; }
     .search input { width: 100%; }
     .hero h1 { font-size: 1.5rem; }
     .card { padding: 16px; }
+}
+
+/* 送信中のボタン（二重送信防止） */
+.is-busy {
+    opacity: .6;
+    cursor: progress;
 }

@@ -5,7 +5,7 @@ namespace App;
 /**
  * 行き先周辺のおすすめスポットを Wikipedia（日本語版）の位置検索 API で探す
  * 半径 10km 以内の記事から、説明文に「神社」「美術館」などを含むものを観光地として選ぶ
- * 結果は 1 日セッションにキャッシュする
+ * 結果は 1 日ファイルにキャッシュする（Cache）
  */
 class NearbySpots
 {
@@ -30,12 +30,14 @@ class NearbySpots
      */
     public function search(float $lat, float $lng): array
     {
-        $cacheKey = 'spots_v2_' . md5("{$lat}|{$lng}");
-        $cached = $_SESSION[$cacheKey] ?? null;
-        if ($cached && $cached['expires'] > time()) {
-            return $cached['data'];
-        }
+        return Cache::remember("spots|{$lat}|{$lng}", self::CACHE_SECONDS, fn() => $this->fetch($lat, $lng)) ?? [];
+    }
 
+    /**
+     * Wikipedia から取得（失敗時は null）
+     */
+    private function fetch(float $lat, float $lng): ?array
+    {
         $json = fetch_json(self::API_URL . '?' . http_build_query([
             'action'        => 'query',
             'format'        => 'json',
@@ -47,12 +49,12 @@ class NearbySpots
             'prop'          => 'coordinates|description|info',
             'colimit'       => 500,
         ]));
-        if (!isset($json['query']['pages'])) {
-            return [];
+        if ($json === null || isset($json['error'])) {
+            return null;
         }
 
         $spots = [];
-        foreach ($json['query']['pages'] as $page) {
+        foreach ($json['query']['pages'] ?? [] as $page) {
             $description = $page['description'] ?? '';
             $category = self::categorize($description);
             if ($category === null || !isset($page['coordinates'][0])) {
@@ -78,10 +80,7 @@ class NearbySpots
         usort($spots, fn($a, $b) => $b['length'] <=> $a['length']);
         $spots = array_slice($spots, 0, 30);
 
-        $spots = $this->attachThumbnails($spots);
-
-        $_SESSION[$cacheKey] = ['expires' => time() + self::CACHE_SECONDS, 'data' => $spots];
-        return $spots;
+        return $this->attachThumbnails($spots);
     }
 
     /**
