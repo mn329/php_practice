@@ -12,6 +12,9 @@ if (current_user() === null) {
     exit('[]');
 }
 
+// セッションはもう使わないので閉じる（外部 API を待つ間、他のページ表示を止めないため）
+session_write_close();
+
 $lat = $_GET['lat'] ?? '';
 $lng = $_GET['lng'] ?? '';
 if (!is_numeric($lat) || !is_numeric($lng) || abs((float) $lat) > 90 || abs((float) $lng) > 180) {

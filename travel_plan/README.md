@@ -35,8 +35,10 @@
 ```bash
 cd travel_plan
 composer install          # vendor/ を作成（Carbon を導入）
-php -S localhost:8000 -t public
+PHP_CLI_SERVER_WORKERS=4 php -S localhost:8000 -t public
 ```
+
+`PHP_CLI_SERVER_WORKERS=4` は、PHP の簡易サーバーで複数のリクエストを同時に処理するための設定です（無くても動きますが、地名の候補を待つ間に他の操作が止まりにくくなります）。
 
 ブラウザで http://localhost:8000 を開き、「新規登録」からアカウントを作成してください。
 
@@ -118,7 +120,7 @@ travel_plan/
 | 08 関数・クラス | `helpers.php` の関数、`src/` のクラス（Repository・ImageUploader・Weather・RouteOptimizer・PackingAdvisor など） |
 | 09 PRG パターン | POST の処理後は必ず `redirect()`（`header("Location: ...")`）。入力エラーもセッションに保存してリダイレクト |
 | 10 ファイルアップロード | 表紙画像。拡張子・MIME タイプ・サイズ（2MB）をチェックし、ランダムなファイル名で保存 |
-| 11 外部 API | Open-Meteo（天気予報・地名検索）、Nominatim（観光地の緯度経度）、Photon（入力候補）、Wikipedia（周辺スポット）を `file_get_contents` で呼び出し、JSON を表示 |
+| 11 外部 API | Open-Meteo（天気予報・地名検索）、Nominatim（観光地の緯度経度）、Photon（入力候補）、Wikipedia（周辺スポット・観光地の入力候補）を `file_get_contents` で呼び出し、JSON を表示 |
 | 13 Composer | `nesbot/carbon`（日付計算・「出発まであと○日」）、PSR-4 オートロード |
 | 14 UI/UX | CSS でカード型のデザイン、スマホ対応、フラッシュメッセージ、地図（Leaflet）、ドラッグ＆ドロップ（SortableJS）、入力候補（キーボード操作・日本語入力に対応） |
 | 15 その他 | CSRF 対策、XSS 対策（`htmlspecialchars`）、パスワードのハッシュ化、他人のプランを操作できないように所有者チェック |
@@ -130,14 +132,14 @@ travel_plan/
 - [Open-Meteo](https://open-meteo.com/)：天気予報・地名検索（CC BY 4.0）
 - [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org/)：観光地の緯度経度（利用規約に従い、日程の登録時のみ呼び出し。入力補完には使わない）
 - [Photon](https://photon.komoot.io/)：入力中の地名候補（OpenStreetMap のデータ）
-- [Wikipedia API](https://ja.wikipedia.org/w/api.php)：周辺のおすすめスポット（記事の位置情報・説明・画像。CC BY-SA）
+- [Wikipedia API](https://ja.wikipedia.org/w/api.php)：周辺のおすすめスポット・観光地の入力候補（記事の位置情報・説明・画像。CC BY-SA）
 - [SortableJS](https://sortablejs.github.io/Sortable/)：ドラッグ＆ドロップ
 - [Leaflet](https://leafletjs.com/) + [OpenStreetMap](https://www.openstreetmap.org/copyright) のタイル：地図表示
 
 ## セキュリティ・機密情報
 
 - DB のパスワードなどの機密情報はありません（SQLite のため不要）。
-- 提出用 zip には `vendor/`・`data/*.sqlite`・`public/uploads/` の画像を含めません。
+- 提出用 zip には `vendor/`・`data/*.sqlite`・`data/cache/`（外部 API のキャッシュ）・`public/uploads/` の画像を含めません。
 
 ## 提出用 zip の作り方
 
@@ -146,7 +148,7 @@ travel_plan/
 ```bash
 cd ..   # travel_plan の 1 つ上のフォルダ
 zip -r php_01_東京太郎.zip travel_plan \
-  -x "travel_plan/vendor/*" "travel_plan/data/*.sqlite*" "travel_plan/public/uploads/*.*" "*.DS_Store"
+  -x "travel_plan/vendor/*" "travel_plan/data/*.sqlite*" "travel_plan/data/cache/*" "travel_plan/public/uploads/*.*" "*.DS_Store"
 ```
 
 ## AI の活用について

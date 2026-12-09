@@ -54,6 +54,27 @@ class ItemRepository
     }
 
     /**
+     * 同じ内容の予定が直前（$seconds 秒以内）に登録されているか
+     * Enter の連打などで同じフォームが 2 回送信されたときの二重登録を防ぐ
+     */
+    public function existsRecent(int $planId, array $data, int $seconds = 10): bool
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT 1 FROM items
+             WHERE plan_id = :plan_id AND day = :day AND time = :time AND place = :place
+               AND created_at >= datetime('now', 'localtime', :ago)"
+        );
+        $stmt->execute([
+            ':plan_id' => $planId,
+            ':day'     => $data['day'],
+            ':time'    => $data['time'],
+            ':place'   => $data['place'],
+            ':ago'     => "-{$seconds} seconds",
+        ]);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /**
      * 予定を追加する
      * 時刻があれば、その日の予定の中で時刻順になる位置に差し込む
      */

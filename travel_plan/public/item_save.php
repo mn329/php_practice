@@ -53,6 +53,12 @@ if ($errors) {
     redirect($back);
 }
 
+// 同じ予定が連続で送信された場合（Enter の連打など）は 1 件だけ登録する
+$itemRepo = new ItemRepository();
+if ($itemRepo->existsRecent((int) $plan['id'], $data)) {
+    redirect($back);
+}
+
 // 地図用の緯度・経度
 // 入力候補やおすすめスポットから選んだ場合は送られてきた座標を使い、無ければ地名から調べる
 $lat = $_POST['lat'] ?? '';
@@ -67,7 +73,7 @@ $data['lat']  = $location['lat'] ?? null;
 $data['lng']  = $location['lng'] ?? null;
 $data['cost'] = (int) $data['cost'];
 
-(new ItemRepository())->create((int) $plan['id'], $data);
+$itemRepo->create((int) $plan['id'], $data);
 
 flash('success', '「' . $data['place'] . '」を追加しました。' . ($location ? '' : '（地図上の場所は見つかりませんでした）'));
 redirect($back);

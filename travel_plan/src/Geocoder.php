@@ -7,7 +7,7 @@ namespace App;
  *   1. 都道府県名は県庁所在地に置き換える（「京都府」の中心は山の中になってしまうため）
  *   2. Open-Meteo Geocoding API（「京都」で見つからなければ「京都市」でも探す）
  *   3. それでも無ければ OpenStreetMap (Nominatim)
- * 結果は 1 日セッションにキャッシュする
+ * 見つかった結果は 1 日ファイルにキャッシュする（Cache）
  */
 class Geocoder
 {
@@ -34,11 +34,11 @@ class Geocoder
      */
     public function locate(string $name): ?array
     {
-        $cacheKey = 'geo_' . md5($name);
-        if (array_key_exists($cacheKey, $_SESSION)) {
-            return $_SESSION[$cacheKey];
-        }
+        return Cache::remember("geo|{$name}", self::CACHE_SECONDS, fn() => $this->lookup($name));
+    }
 
+    private function lookup(string $name): ?array
+    {
         $query = self::PREFECTURE_CAPITALS[$name] ?? $name;
         $result = $this->openMeteo($query);
         if ($result === null) {
@@ -48,7 +48,7 @@ class Geocoder
             }
         }
 
-        return $_SESSION[$cacheKey] = $result;
+        return $result;
     }
 
     /**
@@ -61,10 +61,9 @@ class Geocoder
 
     private function openMeteo(string $name): ?array
     {
-        $candidates = [$name];
-        if (!preg_match('/[市都]$/u', $name)) {
-            $candidates[] = $name . '市';
-        }
+        // 「金沢」だと同名の小さな地名が先に見つかるため、「市」で終わらなければ「金沢市」を先に探す
+        // （「京都」は「都」で終わるが都道府県ではないので、同じく「京都市」で探す）
+        $candidates = str_ends_with($name, '市') ? [$name] : [$name . '市', $name];
         foreach ($candidates as $query) {
             $json = fetch_json(self::URL . '?' . http_build_query([
                 'name'     => $query,
@@ -72,8 +71,9 @@ class Geocoder
                 'language' => 'ja',
                 'format'   => 'json',
             ]));
-            if (!empty($json['results'][0])) {
-                $r = $json['results'][0];
+            $r = $json['results'][0] ?? null;
+            // 「市」を付けて探したときは、前方一致で別の地名（「ハワイ市」→「ハワイアン・ガーデンズ」）にならないよう完全一致だけ使う
+            if ($r !== null && ($query === $name || $r['name'] === $query)) {
                 return [
                     'name'    => $r['name'],
                     'lat'     => $r['latitude'],

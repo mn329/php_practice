@@ -39,6 +39,8 @@ document.querySelectorAll('input[data-suggest]').forEach((input) => {
         active = -1;
     };
 
+    // pending = まだ結果を待っている検索元がある（最後に「検索中…」を表示）
+    let pending = false;
     const render = () => {
         list.innerHTML = '';
         results.forEach((r, i) => {
@@ -57,7 +59,14 @@ document.querySelectorAll('input[data-suggest]').forEach((input) => {
             });
             list.appendChild(li);
         });
-        list.hidden = results.length === 0;
+        if (pending) {
+            const li = document.createElement('li');
+            li.className = 'suggest-loading';
+            li.setAttribute('aria-disabled', 'true');
+            li.textContent = results.length ? 'さらに検索中…' : '検索中…';
+            list.appendChild(li);
+        }
+        list.hidden = results.length === 0 && !pending;
         input.setAttribute('aria-expanded', String(!list.hidden));
     };
 
@@ -76,25 +85,58 @@ document.querySelectorAll('input[data-suggest]').forEach((input) => {
         input.dispatchEvent(new CustomEvent('suggest:select', { detail: r }));
     };
 
-    const search = async () => {
-        const q = input.value.trim();
-        if (q === '') {
-            hide();
-            return;
-        }
-        const params = new URLSearchParams({ type, q });
+    // 観光地は Wikipedia（有名な場所・速い）と Photon（店や駅も・遅い）の両方に問い合わせ、届いた順に表示する
+    const sources = type === 'spot' ? ['wiki', 'osm'] : ['osm'];
+
+    const fetchSource = async (q, source) => {
+        const params = new URLSearchParams({ type, q, source });
         if (input.dataset.lat) params.set('lat', input.dataset.lat);
         if (input.dataset.lng) params.set('lng', input.dataset.lng);
         try {
             const res = await fetch(`suggest.php?${params}`);
-            const data = await res.json();
-            if (input.value.trim() !== q) return; // 古い結果は捨てる
-            results = data;
-            active = -1;
-            render();
+            return await res.json();
         } catch {
-            hide();
+            return [];
         }
+    };
+
+    // 問い合わせは同時に 1 組だけ。待っている間に入力が変わったら、終わってから最新の文字で探し直す
+    let loading = false;
+    let lastQuery = '';
+    const search = async () => {
+        const q = input.value.trim();
+        if (q === '') {
+            results = [];
+            hide();
+            return;
+        }
+        if (loading || q === lastQuery) return;
+        loading = true;
+        lastQuery = q;
+
+        const received = {};
+        const update = () => {
+            if (input.value.trim() !== q || document.activeElement !== input) return; // 古い結果は捨てる
+            // 同じ名前の候補は先に届いた方（Wikipedia）を残す
+            const seen = new Set();
+            results = sources.flatMap((s) => received[s] ?? []).filter((r) => {
+                if (seen.has(r.name)) return false;
+                seen.add(r.name);
+                return true;
+            }).slice(0, 8);
+            pending = sources.some((s) => !(s in received));
+            if (active >= results.length) active = -1;
+            render();
+        };
+        update(); // まず「検索中…」を表示
+
+        await Promise.all(sources.map(async (source) => {
+            received[source] = await fetchSource(q, source);
+            update();
+        }));
+        loading = false;
+        pending = false;
+        if (input.value.trim() !== q) search(); // 待っている間に入力が変わった
     };
 
     input.addEventListener('input', () => {
@@ -103,6 +145,7 @@ document.querySelectorAll('input[data-suggest]').forEach((input) => {
         if (lngInput) lngInput.value = '';
         const countryInput = form.querySelector('input[name="country"]');
         if (countryInput) countryInput.value = '';
+        lastQuery = '';
         if (composing) return;
         clearTimeout(timer);
         timer = setTimeout(search, 300);
@@ -115,13 +158,14 @@ document.querySelectorAll('input[data-suggest]').forEach((input) => {
     });
 
     input.addEventListener('keydown', (e) => {
-        if (list.hidden || e.isComposing) return;
+        // 日本語変換を確定する Enter は無視（Safari は isComposing が false のまま keyCode 229 になる）
+        if (list.hidden || e.isComposing || e.keyCode === 229) return;
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
             const step = e.key === 'ArrowDown' ? 1 : -1;
             active = (active + step + results.length) % results.length;
             render();
-        } else if (e.key === 'Enter' && active >= 0) {
+        } else if (e.key === 'Enter' && active >= 0 && results[active]) {
             e.preventDefault();
             select(active);
         } else if (e.key === 'Escape') {
